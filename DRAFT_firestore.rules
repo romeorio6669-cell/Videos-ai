@@ -1,0 +1,391 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true && (
+          request.auth.token.email == 'romeorio6669@gmail.com' ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['userId', 'name', 'email', 'credits', 'subscriptionPlan', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'name', 'email', 'profileImage', 'credits', 'subscriptionPlan', 'role', 'preferredLang', 'lastRefundGenId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('profileImage' in data) || (data.profileImage is string && data.profileImage.size() <= 500)) &&
+        data.credits is int && data.credits >= 0 && data.credits <= 10000000 &&
+        data.subscriptionPlan in ['free', 'starter', 'pro', 'premium'] &&
+        data.role in ['user', 'admin'] &&
+        (!('preferredLang' in data) || data.preferredLang in ['en', 'ar']) &&
+        (!('lastRefundGenId' in data) || isValidId(data.lastRefundGenId)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGeneration(data) {
+      return data.keys().hasAll(['generationId', 'userId', 'prompt', 'generationMode', 'model', 'aspectRatio', 'duration', 'quality', 'withAudio', 'status', 'creditsReserved', 'creditsUsed', 'isPublicShowcase', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['generationId', 'userId', 'prompt', 'generationMode', 'model', 'aspectRatio', 'duration', 'quality', 'withAudio', 'inputImageUrl', 'outputVideoUrl', 'thumbnailUrl', 'providerRequestId', 'status', 'errorMessage', 'creditsReserved', 'creditsUsed', 'isPublicShowcase', 'createdAt', 'updatedAt']) &&
+        isValidId(data.generationId) &&
+        isValidId(data.userId) &&
+        data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 2000 &&
+        data.generationMode in ['text-to-video', 'image-to-video'] &&
+        isValidId(data.model) &&
+        data.aspectRatio in ['16:9', '9:16', '1:1'] &&
+        data.duration is int && data.duration >= 1 && data.duration <= 60 &&
+        data.quality in ['480p', '720p', '1080p'] &&
+        data.withAudio is bool &&
+        (!('inputImageUrl' in data) || (data.inputImageUrl is string && data.inputImageUrl.size() <= 1500)) &&
+        (!('outputVideoUrl' in data) || (data.outputVideoUrl is string && data.outputVideoUrl.size() <= 1500)) &&
+        (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 1500)) &&
+        (!('providerRequestId' in data) || (data.providerRequestId is string && data.providerRequestId.size() <= 200)) &&
+        data.status in ['queued', 'processing', 'completed', 'failed'] &&
+        (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 500)) &&
+        data.creditsReserved is int && data.creditsReserved >= 0 && data.creditsReserved <= 100000 &&
+        data.creditsUsed is int && data.creditsUsed >= 0 && data.creditsUsed <= 100000 &&
+        data.isPublicShowcase is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['transactionId', 'userId', 'type', 'amount', 'description', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['transactionId', 'userId', 'type', 'amount', 'description', 'status', 'relatedId', 'createdAt']) &&
+        isValidId(data.transactionId) &&
+        isValidId(data.userId) &&
+        data.type in ['welcome', 'generation_reserve', 'generation_charge', 'generation_refund', 'subscription', 'admin_adjustment'] &&
+        data.amount is int && data.amount >= -100000 && data.amount <= 1000000 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+        data.status in ['completed', 'pending', 'failed', 'refunded'] &&
+        (!('relatedId' in data) || (data.relatedId is string && data.relatedId.size() <= 128)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll(['subscriptionId', 'userId', 'plan', 'status', 'provider', 'startDate', 'renewalDate', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['subscriptionId', 'userId', 'plan', 'status', 'provider', 'startDate', 'renewalDate', 'createdAt', 'updatedAt']) &&
+        isValidId(data.subscriptionId) &&
+        isValidId(data.userId) &&
+        data.plan in ['free', 'starter', 'pro', 'premium'] &&
+        data.status in ['active', 'cancelled', 'expired', 'pending_payment'] &&
+        data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 64 &&
+        data.startDate is timestamp &&
+        data.renewalDate is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidModel(data) {
+      return data.keys().hasAll(['modelId', 'name', 'provider', 'endpoint', 'modes', 'creditCost', 'providerCostUsd', 'supportedDurations', 'supportedAspectRatios', 'supportedQualities', 'supportsAudio', 'enabled', 'description', 'descriptionAr', 'updatedAt']) &&
+        data.keys().hasOnly(['modelId', 'name', 'provider', 'endpoint', 'modes', 'creditCost', 'providerCostUsd', 'supportedDurations', 'supportedAspectRatios', 'supportedQualities', 'supportsAudio', 'enabled', 'description', 'descriptionAr', 'updatedAt']) &&
+        isValidId(data.modelId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 64 &&
+        data.endpoint is string && data.endpoint.size() >= 1 && data.endpoint.size() <= 200 &&
+        data.modes is list && data.modes.size() >= 1 && data.modes.size() <= 4 && data.modes[0] is string &&
+        data.creditCost is int && data.creditCost >= 1 && data.creditCost <= 10000 &&
+        (data.providerCostUsd is number || data.providerCostUsd is int) && data.providerCostUsd >= 0 &&
+        data.supportedDurations is list && data.supportedDurations.size() >= 1 && data.supportedDurations.size() <= 10 && data.supportedDurations[0] is int &&
+        data.supportedAspectRatios is list && data.supportedAspectRatios.size() >= 1 && data.supportedAspectRatios.size() <= 6 && data.supportedAspectRatios[0] is string &&
+        data.supportedQualities is list && data.supportedQualities.size() >= 1 && data.supportedQualities.size() <= 6 && data.supportedQualities[0] is string &&
+        data.supportsAudio is bool &&
+        data.enabled is bool &&
+        data.description is string && data.description.size() <= 400 &&
+        data.descriptionAr is string && data.descriptionAr.size() <= 400 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlan(data) {
+      return data.keys().hasAll(['planId', 'name', 'nameAr', 'tagline', 'taglineAr', 'monthlyPriceUsd', 'monthlyPriceEgp', 'monthlyCredits', 'features', 'featuresAr', 'highlighted', 'enabled', 'updatedAt']) &&
+        data.keys().hasOnly(['planId', 'name', 'nameAr', 'tagline', 'taglineAr', 'monthlyPriceUsd', 'monthlyPriceEgp', 'monthlyCredits', 'features', 'featuresAr', 'highlighted', 'enabled', 'updatedAt']) &&
+        data.planId in ['free', 'starter', 'pro', 'premium'] &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 64 &&
+        data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 64 &&
+        data.tagline is string && data.tagline.size() <= 200 &&
+        data.taglineAr is string && data.taglineAr.size() <= 200 &&
+        (data.monthlyPriceUsd is number || data.monthlyPriceUsd is int) && data.monthlyPriceUsd >= 0 &&
+        (data.monthlyPriceEgp is number || data.monthlyPriceEgp is int) && data.monthlyPriceEgp >= 0 &&
+        data.monthlyCredits is int && data.monthlyCredits >= 0 && data.monthlyCredits <= 1000000 &&
+        data.features is list && data.features.size() >= 1 && data.features.size() <= 15 && data.features[0] is string &&
+        data.featuresAr is list && data.featuresAr.size() >= 1 && data.featuresAr.size() <= 15 && data.featuresAr[0] is string &&
+        data.highlighted is bool &&
+        data.enabled is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['reportId', 'reporterId', 'generationId', 'reason', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['reportId', 'reporterId', 'generationId', 'reason', 'status', 'createdAt']) &&
+        isValidId(data.reportId) &&
+        isValidId(data.reporterId) &&
+        isValidId(data.generationId) &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 500 &&
+        data.status in ['open', 'reviewed', 'dismissed'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['settingId', 'siteName', 'allowSignups', 'maintenanceMode', 'requirePermissionCheckbox', 'defaultFreeCredits', 'updatedAt']) &&
+        data.keys().hasOnly(['settingId', 'siteName', 'allowSignups', 'maintenanceMode', 'requirePermissionCheckbox', 'defaultFreeCredits', 'updatedAt']) &&
+        isValidId(data.settingId) &&
+        data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 100 &&
+        data.allowSignups is bool &&
+        data.maintenanceMode is bool &&
+        data.requirePermissionCheckbox is bool &&
+        data.defaultFreeCredits is int && data.defaultFreeCredits >= 0 && data.defaultFreeCredits <= 1000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['userId', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'email', 'createdAt']) &&
+        isValidId(data.userId) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.createdAt is timestamp;
+    }
+
+    match /test/connection {
+      allow get: if true;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUser(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().credits == 20 &&
+        incoming().subscriptionPlan == 'free' &&
+        incoming().role == 'user' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(userId) && isValidUser(incoming()) && (
+        (
+          isAdmin() &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time
+        ) ||
+        (
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().email == existing().email &&
+          incoming().role == existing().role &&
+          incoming().subscriptionPlan == existing().subscriptionPlan &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'profileImage', 'preferredLang', 'updatedAt']) ||
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['credits', 'updatedAt']) &&
+              incoming().credits >= 0 &&
+              incoming().credits < existing().credits
+            ) ||
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['credits', 'lastRefundGenId', 'updatedAt']) &&
+              'lastRefundGenId' in incoming() &&
+              exists(/databases/$(database)/documents/generations/$(incoming().lastRefundGenId)) &&
+              get(/databases/$(database)/documents/generations/$(incoming().lastRefundGenId)).data.userId == request.auth.uid &&
+              get(/databases/$(database)/documents/generations/$(incoming().lastRefundGenId)).data.status in ['queued', 'processing'] &&
+              getAfter(/databases/$(database)/documents/generations/$(incoming().lastRefundGenId)).data.status == 'failed' &&
+              incoming().credits == existing().credits + get(/databases/$(database)/documents/generations/$(incoming().lastRefundGenId)).data.creditsReserved
+            )
+          )
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /generations/{generationId} {
+      allow get: if isValidId(generationId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().userId == request.auth.uid) ||
+        (existing().isPublicShowcase == true && existing().status == 'completed')
+      );
+      allow list: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid) ||
+        (resource.data.isPublicShowcase == true && resource.data.status == 'completed');
+      allow create: if isSignedIn() &&
+        isValidId(generationId) &&
+        isValidGeneration(incoming()) &&
+        incoming().generationId == generationId &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'queued' &&
+        incoming().creditsUsed == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          exists(/databases/$(database)/documents/models/$(incoming().model))
+            ? (
+                get(/databases/$(database)/documents/models/$(incoming().model)).data.enabled == true &&
+                incoming().creditsReserved >= get(/databases/$(database)/documents/models/$(incoming().model)).data.creditCost
+              )
+            : (incoming().creditsReserved >= 5)
+        ) &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.credits == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.credits - incoming().creditsReserved;
+      allow update: if isSignedIn() && isValidId(generationId) && isValidGeneration(incoming()) && (
+        (
+          isAdmin() &&
+          incoming().generationId == existing().generationId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time
+        ) ||
+        (
+          existing().userId == request.auth.uid &&
+          incoming().generationId == existing().generationId &&
+          incoming().userId == existing().userId &&
+          incoming().creditsReserved == existing().creditsReserved &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            (
+              existing().status == 'queued' &&
+              incoming().status == 'processing' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'providerRequestId', 'updatedAt'])
+            ) ||
+            (
+              existing().status in ['queued', 'processing'] &&
+              incoming().status == 'completed' &&
+              incoming().creditsUsed == existing().creditsReserved &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'outputVideoUrl', 'thumbnailUrl', 'creditsUsed', 'updatedAt'])
+            ) ||
+            (
+              existing().status in ['queued', 'processing'] &&
+              incoming().status == 'failed' &&
+              incoming().creditsUsed == 0 &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'errorMessage', 'creditsUsed', 'updatedAt'])
+            ) ||
+            (
+              existing().status == 'completed' &&
+              incoming().status == 'completed' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['isPublicShowcase', 'updatedAt'])
+            )
+          )
+        )
+      );
+      allow delete: if isValidId(generationId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().userId == request.auth.uid && existing().status in ['completed', 'failed'])
+      );
+    }
+
+    match /transactions/{transactionId} {
+      allow get: if isValidId(transactionId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(transactionId) && isValidTransaction(incoming()) && (
+        (isAdmin() && incoming().createdAt == request.time) ||
+        (
+          incoming().transactionId == transactionId &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time && (
+            (
+              incoming().type == 'welcome' &&
+              incoming().amount == 20 &&
+              incoming().status == 'completed' &&
+              !exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+              existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+            ) ||
+            (
+              incoming().type in ['generation_reserve', 'generation_charge'] &&
+              incoming().amount <= 0 &&
+              incoming().status == 'completed'
+            ) ||
+            (
+              incoming().type == 'generation_refund' &&
+              'relatedId' in incoming() &&
+              exists(/databases/$(database)/documents/generations/$(incoming().relatedId)) &&
+              get(/databases/$(database)/documents/generations/$(incoming().relatedId)).data.userId == request.auth.uid &&
+              getAfter(/databases/$(database)/documents/generations/$(incoming().relatedId)).data.status == 'failed' &&
+              incoming().amount == get(/databases/$(database)/documents/generations/$(incoming().relatedId)).data.creditsReserved
+            )
+          )
+        )
+      );
+      allow update, delete: if isValidId(transactionId) && isAdmin();
+    }
+
+    match /subscriptions/{subscriptionId} {
+      allow get: if isValidId(subscriptionId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(subscriptionId) && isValidSubscription(incoming()) && (
+        (isAdmin() && incoming().createdAt == request.time && incoming().updatedAt == request.time) ||
+        (
+          incoming().subscriptionId == subscriptionId &&
+          incoming().userId == request.auth.uid &&
+          incoming().plan == 'free' &&
+          incoming().status == 'active' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow update, delete: if isValidId(subscriptionId) && isAdmin();
+    }
+
+    match /models/{modelId} {
+      allow get: if isValidId(modelId);
+      allow list: if true;
+      allow create, update: if isValidId(modelId) && isAdmin() && isValidModel(incoming()) && incoming().modelId == modelId && incoming().updatedAt == request.time;
+      allow delete: if isValidId(modelId) && isAdmin();
+    }
+
+    match /plans/{planId} {
+      allow get: if isValidId(planId);
+      allow list: if true;
+      allow create, update: if isValidId(planId) && isAdmin() && isValidPlan(incoming()) && incoming().planId == planId && incoming().updatedAt == request.time;
+      allow delete: if isValidId(planId) && isAdmin();
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || (isSignedIn() && existing().reporterId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.reporterId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(reportId) && isValidReport(incoming()) && incoming().reportId == reportId && incoming().reporterId == request.auth.uid && incoming().status == 'open' && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidSiteSettings(incoming()) && incoming().settingId == settingId && incoming().updatedAt == request.time;
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || isOwner(userId));
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId) && isAdmin() && isValidAdminMember(incoming()) && incoming().userId == userId && incoming().createdAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+  }
+}

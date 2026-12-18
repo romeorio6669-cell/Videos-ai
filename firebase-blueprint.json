@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Registered user profile, credit balance, and active subscription tier.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "profileImage": { "type": "string", "maxLength": 500 },
+        "credits": { "type": "integer" },
+        "subscriptionPlan": { "type": "string", "enum": ["free", "starter", "pro", "premium"] },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "preferredLang": { "type": "string", "enum": ["en", "ar"] },
+        "lastRefundGenId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "email", "credits", "subscriptionPlan", "role", "createdAt", "updatedAt"]
+    },
+    "Generation": {
+      "title": "Generation",
+      "description": "AI video generation job metadata, status, and credit accounting.",
+      "type": "object",
+      "properties": {
+        "generationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "generationMode": { "type": "string", "enum": ["text-to-video", "image-to-video"] },
+        "model": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16", "1:1"] },
+        "duration": { "type": "integer" },
+        "quality": { "type": "string", "enum": ["480p", "720p", "1080p"] },
+        "withAudio": { "type": "boolean" },
+        "inputImageUrl": { "type": "string", "maxLength": 1500 },
+        "outputVideoUrl": { "type": "string", "maxLength": 1500 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1500 },
+        "providerRequestId": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["queued", "processing", "completed", "failed"] },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "creditsReserved": { "type": "integer" },
+        "creditsUsed": { "type": "integer" },
+        "isPublicShowcase": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["generationId", "userId", "prompt", "generationMode", "model", "aspectRatio", "duration", "quality", "withAudio", "status", "creditsReserved", "creditsUsed", "isPublicShowcase", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Credit ledger entry for welcome bonuses, video generations, refunds, and payments.",
+      "type": "object",
+      "properties": {
+        "transactionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["welcome", "generation_reserve", "generation_charge", "generation_refund", "subscription", "admin_adjustment"] },
+        "amount": { "type": "integer" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "status": { "type": "string", "enum": ["completed", "pending", "failed", "refunded"] },
+        "relatedId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["transactionId", "userId", "type", "amount", "description", "status", "createdAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "User subscription plan state and billing dates.",
+      "type": "object",
+      "properties": {
+        "subscriptionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plan": { "type": "string", "enum": ["free", "starter", "pro", "premium"] },
+        "status": { "type": "string", "enum": ["active", "cancelled", "expired", "pending_payment"] },
+        "provider": { "type": "string", "maxLength": 64 },
+        "startDate": { "type": "string", "format": "date-time" },
+        "renewalDate": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subscriptionId", "userId", "plan", "status", "provider", "startDate", "renewalDate", "createdAt", "updatedAt"]
+    },
+    "AIModel": {
+      "title": "AIModel",
+      "description": "Configurable AI video generation model metadata and pricing.",
+      "type": "object",
+      "properties": {
+        "modelId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "provider": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "endpoint": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "modes": { "type": "array" },
+        "creditCost": { "type": "integer" },
+        "providerCostUsd": { "type": "number" },
+        "supportedDurations": { "type": "array" },
+        "supportedAspectRatios": { "type": "array" },
+        "supportedQualities": { "type": "array" },
+        "supportsAudio": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 400 },
+        "descriptionAr": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["modelId", "name", "provider", "endpoint", "modes", "creditCost", "providerCostUsd", "supportedDurations", "supportedAspectRatios", "supportedQualities", "supportsAudio", "enabled", "description", "descriptionAr", "updatedAt"]
+    },
+    "Plan": {
+      "title": "Plan",
+      "description": "Subscription pricing tier configuration.",
+      "type": "object",
+      "properties": {
+        "planId": { "type": "string", "enum": ["free", "starter", "pro", "premium"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "nameAr": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "taglineAr": { "type": "string", "maxLength": 200 },
+        "monthlyPriceUsd": { "type": "number" },
+        "monthlyPriceEgp": { "type": "number" },
+        "monthlyCredits": { "type": "integer" },
+        "features": { "type": "array" },
+        "featuresAr": { "type": "array" },
+        "highlighted": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["planId", "name", "nameAr", "tagline", "taglineAr", "monthlyPriceUsd", "monthlyPriceEgp", "monthlyCredits", "features", "featuresAr", "highlighted", "enabled", "updatedAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Abuse or policy violation report submitted by a user.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "generationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "reporterId", "generationId", "reason", "status", "createdAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global platform configuration controlled by admins.",
+      "type": "object",
+      "properties": {
+        "settingId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siteName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "allowSignups": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "requirePermissionCheckbox": { "type": "boolean" },
+        "defaultFreeCredits": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["settingId", "siteName", "allowSignups", "maintenanceMode", "requirePermissionCheckbox", "defaultFreeCredits", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Explicit admin UID registry for role verification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user account profiles, credits, and subscription tier."
+    },
+    "/generations/{generationId}": {
+      "schema": { "$ref": "#/entities/Generation" },
+      "description": "Video generation jobs and outputs."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Credit and billing transaction ledger."
+    },
+    "/subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/Subscription" },
+      "description": "User subscription records."
+    },
+    "/models/{modelId}": {
+      "schema": { "$ref": "#/entities/AIModel" },
+      "description": "Admin-configured AI video generation models."
+    },
+    "/plans/{planId}": {
+      "schema": { "$ref": "#/entities/Plan" },
+      "description": "Admin-configured subscription plans."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Content safety and abuse reports."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global site configuration settings."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Authorized platform administrators."
+    }
+  }
+}

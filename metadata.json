@@ -1,0 +1,6 @@
+{
+  "name": "Videos AI",
+  "description": "Turn Your Imagination Into Videos. AI Video Generation SaaS Platform for Text-to-Video and Image-to-Video creation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
